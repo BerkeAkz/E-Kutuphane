@@ -660,22 +660,36 @@
       registerForm.hidden = mode !== "register";
     }
     if (authFeedback) {
-      authFeedback.classList.remove("is-visible");
+      authFeedback.classList.remove("is-visible", "is-error");
       authFeedback.textContent = "";
     }
   }
 
+  function clearAuthFlashes() {
+    if (!modalBackdrop) return;
+    modalBackdrop
+      .querySelectorAll(".auth-flash-error, .auth-error-box")
+      .forEach(function (el) {
+        el.remove();
+      });
+  }
+
   function openAuthModal(mode) {
     if (!modalBackdrop) return;
-    switchAuthTab(mode || "login");
+    const targetMode = mode === "register" ? "register" : "login";
+    switchAuthTab(targetMode);
     modalBackdrop.classList.add("is-open");
     modalBackdrop.setAttribute("aria-hidden", "false");
+    const activeForm = targetMode === "register" ? registerForm : loginForm;
+    const firstInput = activeForm ? activeForm.querySelector("input") : null;
+    if (firstInput) firstInput.focus();
   }
 
   function closeAuthModal() {
     if (!modalBackdrop) return;
     modalBackdrop.classList.remove("is-open");
     modalBackdrop.setAttribute("aria-hidden", "true");
+    clearAuthFlashes();
   }
 
   document.querySelectorAll("[data-auth-open]").forEach(function (trigger) {
@@ -705,25 +719,44 @@
     }
   });
 
-  [loginForm, registerForm].forEach(function (form) {
-    if (!form) return;
-    form.addEventListener("submit", function (e) {
+  if (registerForm) {
+    registerForm.addEventListener("submit", function (e) {
+      const firstNameInput = registerForm.querySelector("#reg-first-name");
+      const lastNameInput = registerForm.querySelector("#reg-last-name");
+      if (firstNameInput) firstNameInput.value = firstNameInput.value.trim();
+      if (lastNameInput) lastNameInput.value = lastNameInput.value.trim();
       if (
-        window.location.protocol === "file:" ||
-        window.location.hostname === "127.0.0.1" ||
-        window.location.hostname === "localhost"
+        (firstNameInput && !firstNameInput.value) ||
+        (lastNameInput && !lastNameInput.value)
       ) {
         e.preventDefault();
         if (authFeedback) {
-          authFeedback.textContent =
-            form.id === "login-form"
-              ? "Giriş formu hazır. Python backend (/giris POST) bağlandığında oturum açılacaktır."
-              : "Kayıt formu hazır. Python backend (/kayit POST) bağlandığında okur profiliniz oluşturulacaktır.";
-          authFeedback.classList.add("is-visible");
+          authFeedback.textContent = "Lütfen isim ve soyisim alanlarını eksiksiz doldurun.";
+          authFeedback.classList.add("is-visible", "is-error");
         }
       }
     });
-  });
+  }
+
+  function hasRenderedFlash(formEl) {
+    if (!formEl) return false;
+    const flashEl = formEl.querySelector(".auth-flash-error, .auth-error-box, [data-auth-flash]");
+    if (!flashEl) return false;
+    const flashText = flashEl.textContent.trim();
+    return Boolean(flashText && !flashText.includes("{{") && !flashText.includes("{%"));
+  }
+
+  const initialAuthTab = modalBackdrop
+    ? (modalBackdrop.getAttribute("data-initial-auth-tab") || "").trim()
+    : "";
+
+  if (initialAuthTab === "login" || initialAuthTab === "register") {
+    openAuthModal(initialAuthTab);
+  } else if (hasRenderedFlash(registerForm)) {
+    openAuthModal("register");
+  } else if (hasRenderedFlash(loginForm)) {
+    openAuthModal("login");
+  }
 
   // 4. Okur Profili Formu ve Canlı Sayaç Kontrolü (profil.html)
   const profileReadCountEl = document.getElementById("profile-read-count");

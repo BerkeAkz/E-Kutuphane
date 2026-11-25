@@ -30,7 +30,7 @@
         </nav>
 
         <div class="auth-actions">
-          <a href="{{ url_for('anasayfa') }}" class="btn btn--ghost-dark">Giriş Yap</a>
+          <a href="/giris" class="btn btn--ghost-dark" data-auth-open="login">Giriş Yap</a>
           <a href="/kayit" class="btn btn--parchment" data-auth-open="register">Kayıt Ol</a>
         </div>
       </div>
@@ -442,7 +442,15 @@
   <!-- ========================================================================
        7. GİRİŞ YAP / KAYIT OL MODAL PENCERESİ (Python Backend POST Hazır)
        ======================================================================== -->
-  <div class="auth-modal-backdrop" id="auth-modal-backdrop" aria-hidden="true">
+  {% set giris_messages = get_flashed_messages(category_filter=['giris']) %}
+  {% set kayit_messages = get_flashed_messages(category_filter=['kayit']) %}
+  {% set active_auth_tab = 'register' if kayit_messages else ('login' if giris_messages else (initial_auth_tab | default(''))) %}
+  <div
+    class="auth-modal-backdrop {{ 'is-open' if active_auth_tab else '' }}"
+    id="auth-modal-backdrop"
+    aria-hidden="{{ 'false' if active_auth_tab else 'true' }}"
+    data-initial-auth-tab="{{ active_auth_tab }}"
+  >
     <div class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
       <div class="auth-modal-top">
         <div>
@@ -453,41 +461,87 @@
       </div>
 
       <div class="auth-tabs" role="tablist">
-        <button type="button" class="auth-tab is-active" role="tab" aria-selected="true" data-auth-tab="login">Giriş Yap</button>
-        <button type="button" class="auth-tab" role="tab" aria-selected="false" data-auth-tab="register">Kayıt Ol</button>
+        <button
+          type="button"
+          class="auth-tab {{ '' if active_auth_tab == 'register' else 'is-active' }}"
+          role="tab"
+          aria-selected="{{ 'false' if active_auth_tab == 'register' else 'true' }}"
+          data-auth-tab="login"
+        >Giriş Yap</button>
+        <button
+          type="button"
+          class="auth-tab {{ 'is-active' if active_auth_tab == 'register' else '' }}"
+          role="tab"
+          aria-selected="{{ 'true' if active_auth_tab == 'register' else 'false' }}"
+          data-auth-tab="register"
+        >Kayıt Ol</button>
       </div>
 
       <!-- Python Backend Giriş Formu (POST /giris) -->
-      <form action="/giris" method="POST" class="auth-form" id="login-form">
+      <form
+        action="/giris"
+        method="POST"
+        class="auth-form"
+        id="login-form"
+        {% if active_auth_tab == 'register' %}hidden{% endif %}
+      >
         <div class="field-group">
-          <label for="login-email" class="field-label">E-posta veya Kullanıcı Adı</label>
-          <input type="text" id="login-email" name="kullanici" class="field-input" placeholder="ornek@kutuphane.org" required>
+          <label for="login-email" class="field-label">E-posta</label>
+          <input type="text" id="login-email" name="kullanici_email" class="field-input" placeholder="ornek@kutuphane.org" autocomplete="email" required>
         </div>
         <div class="field-group">
           <label for="login-password" class="field-label">Parola</label>
-          <input type="password" id="login-password" name="parola" class="field-input" placeholder="En az 8 karakter" required>
+          <input type="password" id="login-password" name="parola" class="field-input" placeholder="Parolanızı girin" autocomplete="current-password" required>
         </div>
+        {% if giris_messages %}
+          <div class="auth-flash-error" role="alert" aria-live="assertive" data-auth-flash="login">
+            {% for message in giris_messages %}
+              <p>{{ message }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
         <button type="submit" class="btn">Giriş Yap</button>
       </form>
 
       <!-- Python Backend Kayıt Formu (POST /kayit) -->
-      <form action="/kayit" method="POST" class="auth-form" id="register-form" hidden>
-        <div class="field-group">
-          <label for="reg-name" class="field-label">Ad Soyad</label>
-          <input type="text" id="reg-name" name="ad_soyad" class="field-input" placeholder="Adınız ve Soyadınız" required>
+      <form
+        action="/kayit"
+        method="POST"
+        class="auth-form"
+        id="register-form"
+        {% if active_auth_tab != 'register' %}hidden{% endif %}
+      >
+        <div class="field-row">
+          <div class="field-group">
+            <label for="reg-first-name" class="field-label">İsim</label>
+            <input type="text" id="reg-first-name" name="isim" class="field-input" placeholder="İsminiz" autocomplete="given-name" required>
+          </div>
+          <div class="field-group">
+            <label for="reg-last-name" class="field-label">Soyisim</label>
+            <input type="text" id="reg-last-name" name="soyisim" class="field-input" placeholder="Soyisminiz" autocomplete="family-name" required>
+          </div>
         </div>
-        <div class="field-group">
-          <label for="reg-username" class="field-label">Okur Profili Kullanıcı Adı</label>
-          <input type="text" id="reg-username" name="kullanici_adi" class="field-input" placeholder="okur_adi" required>
-        </div>
+
         <div class="field-group">
           <label for="reg-email" class="field-label">E-posta Adresi</label>
-          <input type="email" id="reg-email" name="eposta" class="field-input" placeholder="ornek@kutuphane.org" required>
+          <input type="email" id="reg-email" name="eposta" class="field-input" placeholder="ornek@kutuphane.org" autocomplete="email" required>
         </div>
         <div class="field-group">
-          <label for="reg-password" class="field-label">Parola Belirleyin</label>
-          <input type="password" id="reg-password" name="parola" class="field-input" placeholder="En az 8 karakter" required>
+          <div class="field-label-row">
+            <label for="reg-password" class="field-label">Parola Belirleyin</label>
+            <span id="reg-password-hint" class="field-hint">En az 8 karakter</span>
+          </div>
+          <input type="password" id="reg-password" name="parola" class="field-input" placeholder="Parolanızı belirleyin" autocomplete="new-password" aria-describedby="reg-password-hint" required>
         </div>
+
+        {% if kayit_messages %}
+          <div class="auth-flash-error" role="alert" aria-live="assertive" data-auth-flash="register">
+            {% for message in kayit_messages %}
+              <p>{{ message }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+
         <button type="submit" class="btn">Okur Profilimi Oluştur</button>
       </form>
 

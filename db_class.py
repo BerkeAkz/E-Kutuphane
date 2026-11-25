@@ -7,7 +7,7 @@ class MySqlVeriTabani:
         self.__password=""
         self.__database=database
         self.__connection=None
-        self.__curser=None
+        self.__cursor=None
 
 
     def vt_baglantisi_acma(self):
@@ -26,12 +26,28 @@ class MySqlVeriTabani:
                  print("Veri Tabanı Bağlantısı Kurulamadı")
                  
     def vt_baglantisi_kapama(self):
-         if self.__curser:
-              self.__curser.close()
+         if self.__cursor:
+              self.__cursor.close()
               self.__cursor = None
          if self.__connection and self.__connection.is_connected():
                self.__connection.close()
                self.__connection = None
+
+    def kayit_ekle(self,isim,soyisim,mail,sifre):
+         sql="INSERT INTO kullanici(kullanici_isim, kullanici_soyisim, kullanici_mail, kullanici_sifre) values(%s,%s,%s,%s)"
+         values=(isim,soyisim,mail,sifre)
+         self.__cursor.execute(sql,values)
+         self.__connection.commit()
+
+    def kayit_var_mi(self,mail):
+       sql="SELECT * FROM kullanici WHERE kullanici_mail=%s "
+       values=(mail,)
+       self.__cursor.execute(sql,values)
+       return self.__cursor.fetchone()
+         
+         
+     
+         
 
 
 
