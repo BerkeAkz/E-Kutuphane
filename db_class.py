@@ -38,6 +38,7 @@ class MySqlVeriTabani:
          values=(isim,soyisim,mail,sifre)
          self.__cursor.execute(sql,values)
          self.__connection.commit()
+         return self.__cursor.lastrowid
 
     def kayit_var_mi(self,mail):
        sql="SELECT * FROM kullanici WHERE kullanici_mail=%s "

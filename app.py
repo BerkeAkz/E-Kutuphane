@@ -2,10 +2,22 @@ from flask import Flask, request, render_template, redirect, url_for, flash, ses
 from db_class import MySqlVeriTabani
 from werkzeug.security import generate_password_hash, check_password_hash
 import re
+import requests
+from functools import wraps
+
 
 app=Flask(__name__)
 app.secret_key="ekutuphane_gizli_anahtar"
 db = MySqlVeriTabani("ekutuphane")
+
+def giris_gerekli(f): # burayı çözümle
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if "kullanici_id" not in session:
+            flash("Bu sayfayı görmek için giriş yapmalısınız!", "giris")
+            return redirect(url_for("index"))
+        return f(*args, **kwargs)
+    return decorated_function
 
 # KAYIT OLMA
 @app.route("/kayit", methods=["GET", "POST"])
@@ -38,8 +50,11 @@ def kayit():
         return redirect(url_for("index"))
 
     hashli_sifre = generate_password_hash(sifre)
-    db.kayit_ekle(isim, soyisim, mail, hashli_sifre)
+    yeni_id = db.kayit_ekle(isim, soyisim, mail, hashli_sifre)
     db.vt_baglantisi_kapama()
+
+    session["kullanici_id"] = yeni_id
+    session["kullanici_isim"] = isim
     return redirect(url_for("anasayfa"))
 
 
@@ -79,21 +94,52 @@ def cikis():
 def index():
     return render_template('index.html')
 
+@app.route('/ara')
+def ara():
+    q = request.args.get("q", "").strip()
+    return redirect(url_for("anasayfa", q=q))
+
 @app.route('/anasayfa')
+@giris_gerekli
 def anasayfa():
-    if "kullanici_id" not in session:
-        return redirect(url_for("index"))
-    return render_template('anasayfa.html', isim=session["kullanici_isim"])
+    aranan = request.args.get("q", "").strip()
+    kitaplar = []
+
+    if aranan:
+        url = "https://www.googleapis.com/books/v1/volumes"
+        params = {"q": aranan, "maxResults": 12}
+        try:
+            cevap = requests.get(url, params=params, timeout=5)
+            if cevap.status_code == 200:
+                veri = cevap.json()
+                for item in veri.get("items", []):
+                    bilgi = item.get("volumeInfo", {})
+                    gorseller = bilgi.get("imageLinks", {})
+                    kitaplar.append({
+                        "api_id": item.get("id"),
+                        "baslik": bilgi.get("title", "İsimsiz Kitap"),
+                        "yazarlar": ", ".join(bilgi.get("authors", ["Bilinmeyen Yazar"])),
+                        "sayfa": bilgi.get("pageCount", "-"),
+                        "kapak": gorseller.get("thumbnail", ""),
+                        "aciklama": bilgi.get("description", "Açıklama bulunmuyor.")
+                    })
+        except requests.RequestException:
+            flash("Kitap arama servisine şu an ulaşılamıyor. Lütfen tekrar deneyin.", "arama")
+
+    return render_template('anasayfa.html', isim=session["kullanici_isim"], kitaplar=kitaplar, aranan=aranan)
 
 @app.route('/kutuphanem')
+@giris_gerekli
 def kutuphanem():
     return render_template('kutuphanem.html')
 
 @app.route('/profil')
+@giris_gerekli
 def profil():
     return render_template('profil.html')
 
 @app.route('/sonra-okuyacaklarim')
+@giris_gerekli
 def sonra_okuyacaklarim():
     return render_template('sonra-okuyacaklarim.html')
 

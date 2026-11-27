@@ -32,7 +32,7 @@
         </nav>
 
         <div class="auth-actions">
-          <a href="{{ url_for('index') }}" class="btn btn--ghost-dark">Çıkış Yap</a>
+         <a href="{{ url_for('cikis') }}" class="btn btn--ghost-dark">Çıkış Yap</a>
         </div>
       </div>
     </div>
@@ -64,7 +64,7 @@
 
           <!-- Oval (Pill) Kitap Arama Kutusu (Yazdıkça Sonuç Çıkarır) -->
           <div class="hero-search-wrap reveal" id="hero-search-wrap" style="--d: 3;">
-            <form action="/ara" method="GET" role="search" id="hero-search-form">
+            <form action="{{ url_for('anasayfa') }}" method="GET" role="search" id="hero-search-form">
               <div class="pill-search-bar">
                 <span class="pill-search-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -81,6 +81,7 @@
                   class="pill-search-input"
                   placeholder="Kitap, yazar veya konu ara..."
                   autocomplete="off"
+                  value="{{ aranan or '' }}"
                 >
 
                 <button type="submit" class="pill-search-trigger" aria-label="Kitap Ara">
@@ -108,6 +109,35 @@
         </div>
       </div>
     </section>
+    {% set arama_messages = get_flashed_messages(category_filter=['arama']) %}
+    {% if arama_messages %}
+      <section class="wrap" style="padding-top: 24px;">
+        <div class="auth-flash-error" role="alert">
+          {% for message in arama_messages %}
+            <p>{{ message }}</p>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+    {% if aranan %}
+<section class="wrap" style="padding: 40px 0;">
+  <h3>"{{ aranan }}" için sonuçlar</h3>
+  <div class="kitap-listesi">
+    {% for kitap in kitaplar %}
+      <div class="kitap-karti">
+        {% if kitap.kapak %}
+          <img src="{{ kitap.kapak }}" alt="{{ kitap.baslik }}">
+        {% endif %}
+        <h4>{{ kitap.baslik }}</h4>
+        <p>{{ kitap.yazarlar }}</p>
+        <small>Sayfa: {{ kitap.sayfa }}</small>
+      </div>
+    {% else %}
+      <p>Aradığınız kriterde kitap bulunamadı.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
   </main>
 
   <!-- ========================================================================
@@ -160,7 +190,7 @@
           </p>
           <div class="auth-actions">
             <a href="{{ url_for('profil') }}" class="btn btn--parchment">Profilim</a>
-            <a href="{{ url_for('index') }}" class="btn btn--ghost-dark">Çıkış Yap</a>
+            <a href="{{ url_for('cikis') }}" class="btn btn--ghost-dark">Çıkış Yap</a>
           </div>
           <p class="small">
             İletişim ve Katalog Önerileri: <a href="mailto:berkeakz67@gmail.com" style="text-decoration:underline;text-underline-offset:0.18em;">berkeakz67@gmail.com</a>

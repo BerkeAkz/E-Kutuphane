@@ -620,17 +620,9 @@
     });
 
     searchForm.addEventListener("submit", function (e) {
-      if (
-        window.location.protocol === "file:" ||
-        window.location.hostname === "127.0.0.1" ||
-        window.location.hostname === "localhost"
-      ) {
+      if (searchInput.value.trim().length === 0) {
         e.preventDefault();
-        if (searchInput.value.trim().length === 0) {
-          searchInput.focus();
-        } else {
-          handleSearchInput();
-        }
+        searchInput.focus();
       }
     });
   }
@@ -773,11 +765,7 @@
 
   if (profileForm) {
     profileForm.addEventListener("submit", function (e) {
-      if (
-        window.location.protocol === "file:" ||
-        window.location.hostname === "127.0.0.1" ||
-        window.location.hostname === "localhost"
-      ) {
+      if (window.location.protocol === "file:") {
         e.preventDefault();
         if (profileFeedback) {
           profileFeedback.textContent =
