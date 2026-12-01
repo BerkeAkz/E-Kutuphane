@@ -1,7 +1,9 @@
 from flask import Flask, request, render_template, redirect, url_for, flash, session
 from db_class import MySqlVeriTabani
 from werkzeug.security import generate_password_hash, check_password_hash
+import os
 import re
+import time
 import requests
 from functools import wraps
 
@@ -9,6 +11,160 @@ from functools import wraps
 app=Flask(__name__)
 app.secret_key="ekutuphane_gizli_anahtar"
 db = MySqlVeriTabani("ekutuphane")
+
+ARAMA_ONBELLEK = {}
+ARAMA_ONBELLEK_SURE = 600  # 10 dakika
+GOOGLE_BOOKS_BEKLEME_BITIS = 0.0
+
+
+def _env_degeri_al(anahtar):
+    deger = os.environ.get(anahtar)
+    if deger:
+        return deger.strip()
+
+    env_yolu = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if os.path.isfile(env_yolu):
+        try:
+            with open(env_yolu, "r", encoding="utf-8") as f:
+                for satir in f:
+                    satir = satir.strip()
+                    if not satir or satir.startswith("#") or "=" not in satir:
+                        continue
+                    k, v = satir.split("=", 1)
+                    if k.strip() == anahtar:
+                        return v.strip().strip('"').strip("'")
+        except OSError:
+            pass
+    return ""
+
+
+def _google_books_ara(aranan):
+    global GOOGLE_BOOKS_BEKLEME_BITIS
+    api_key = _env_degeri_al("GOOGLE_BOOKS_API_KEY")
+
+    if not api_key and time.time() < GOOGLE_BOOKS_BEKLEME_BITIS:
+        return None, 429
+
+    url = "https://www.googleapis.com/books/v1/volumes"
+    params = {"q": aranan, "maxResults": 12}
+    if api_key:
+        params["key"] = api_key
+
+    cevap = requests.get(url, params=params, timeout=5)
+    if cevap.status_code == 429:
+        if not api_key:
+            GOOGLE_BOOKS_BEKLEME_BITIS = time.time() + 300  # 5 dk Open Library'ye yönlendir
+        return None, 429
+    if cevap.status_code != 200:
+        return None, cevap.status_code
+
+    veri = cevap.json()
+    kitaplar = []
+    for item in veri.get("items", []):
+        bilgi = item.get("volumeInfo", {})
+        gorseller = bilgi.get("imageLinks", {})
+        yayin_tarihi = bilgi.get("publishedDate", "")
+        yayin_yili = int(yayin_tarihi[:4]) if len(yayin_tarihi) >= 4 and yayin_tarihi[:4].isdigit() else None
+        kapak = gorseller.get("thumbnail", "").replace("http://", "https://")
+
+        kitaplar.append({
+            "api_id": item.get("id", ""),
+            "baslik": bilgi.get("title", "İsimsiz Kitap"),
+            "yazarlar": ", ".join(bilgi.get("authors", ["Bilinmeyen Yazar"])),
+            "sayfa": bilgi.get("pageCount"),
+            "yayin_yili": yayin_yili,
+            "kategoriler": ", ".join(bilgi.get("categories", [])),
+            "kapak": kapak,
+            "aciklama": bilgi.get("description", "Açıklama bulunmuyor.")
+        })
+    return kitaplar, 200
+
+
+def _open_library_ara(aranan):
+    url = "https://openlibrary.org/search.json"
+    params = {
+        "q": aranan,
+        "limit": 12,
+        "fields": "key,title,author_name,first_publish_year,number_of_pages_median,cover_i,subject,first_sentence"
+    }
+    headers = {"User-Agent": "E-Kutuphane/1.0 (berkeakz67@gmail.com)"}
+    cevap = requests.get(url, params=params, headers=headers, timeout=8)
+    if cevap.status_code != 200:
+        return None, cevap.status_code
+
+    veri = cevap.json()
+    kitaplar = []
+    for doc in veri.get("docs", []):
+        key = (doc.get("key") or "").strip()
+        api_id = f"ol:{key}"[:100] if key else ""
+
+        yazar_listesi = doc.get("author_name") or ["Bilinmeyen Yazar"]
+        yazarlar = ", ".join(yazar_listesi[:3])
+
+        sayfa = doc.get("number_of_pages_median")
+        if not isinstance(sayfa, int):
+            sayfa = None
+
+        yayin_yili = doc.get("first_publish_year")
+        if not isinstance(yayin_yili, int):
+            yayin_yili = None
+
+        konular = doc.get("subject") or []
+        kategoriler = ", ".join(k.replace(",", " -").strip() for k in konular[:3] if isinstance(k, str) and k.strip())
+
+        cover_i = doc.get("cover_i")
+        kapak = f"https://covers.openlibrary.org/b/id/{cover_i}-M.jpg" if cover_i else ""
+
+        ilk_cumle = doc.get("first_sentence")
+        aciklama = "Açıklama bulunmuyor."
+        if isinstance(ilk_cumle, list) and ilk_cumle:
+            aciklama = str(ilk_cumle[0])
+        elif isinstance(ilk_cumle, dict) and ilk_cumle.get("value"):
+            aciklama = str(ilk_cumle["value"])
+        elif isinstance(ilk_cumle, str) and ilk_cumle.strip():
+            aciklama = ilk_cumle.strip()
+
+        kitaplar.append({
+            "api_id": api_id,
+            "baslik": doc.get("title") or "İsimsiz Kitap",
+            "yazarlar": yazarlar,
+            "sayfa": sayfa,
+            "yayin_yili": yayin_yili,
+            "kategoriler": kategoriler,
+            "kapak": kapak,
+            "aciklama": aciklama
+        })
+    return kitaplar, 200
+
+
+def kitap_ara(aranan):
+    anahtar = aranan.lower()
+    simdi = time.time()
+    kayit = ARAMA_ONBELLEK.get(anahtar)
+    if kayit and (simdi - kayit["zaman"]) < ARAMA_ONBELLEK_SURE:
+        return kayit["kitaplar"], kayit["kaynak"], None
+
+    son_hata = None
+
+    try:
+        kitaplar, durum = _google_books_ara(aranan)
+        if kitaplar is not None:
+            ARAMA_ONBELLEK[anahtar] = {"kitaplar": kitaplar, "kaynak": "Google Books", "zaman": simdi}
+            return kitaplar, "Google Books", None
+        son_hata = durum
+    except requests.RequestException:
+        son_hata = "baglanti"
+
+    try:
+        kitaplar, durum = _open_library_ara(aranan)
+        if kitaplar is not None:
+            ARAMA_ONBELLEK[anahtar] = {"kitaplar": kitaplar, "kaynak": "Open Library", "zaman": simdi}
+            return kitaplar, "Open Library", None
+        son_hata = durum
+    except requests.RequestException:
+        son_hata = "baglanti"
+
+    return [], None, son_hata
 
 def giris_gerekli(f): # burayı çözümle
     @wraps(f)
@@ -104,29 +260,59 @@ def ara():
 def anasayfa():
     aranan = request.args.get("q", "").strip()
     kitaplar = []
+    kaynak = None
 
     if aranan:
-        url = "https://www.googleapis.com/books/v1/volumes"
-        params = {"q": aranan, "maxResults": 12}
-        try:
-            cevap = requests.get(url, params=params, timeout=5)
-            if cevap.status_code == 200:
-                veri = cevap.json()
-                for item in veri.get("items", []):
-                    bilgi = item.get("volumeInfo", {})
-                    gorseller = bilgi.get("imageLinks", {})
-                    kitaplar.append({
-                        "api_id": item.get("id"),
-                        "baslik": bilgi.get("title", "İsimsiz Kitap"),
-                        "yazarlar": ", ".join(bilgi.get("authors", ["Bilinmeyen Yazar"])),
-                        "sayfa": bilgi.get("pageCount", "-"),
-                        "kapak": gorseller.get("thumbnail", ""),
-                        "aciklama": bilgi.get("description", "Açıklama bulunmuyor.")
-                    })
-        except requests.RequestException:
+        kitaplar, kaynak, hata = kitap_ara(aranan)
+        if hata == "baglanti":
             flash("Kitap arama servisine şu an ulaşılamıyor. Lütfen tekrar deneyin.", "arama")
+        elif hata is not None:
+            flash(f"Kitap arama servisi geçici olarak yanıt vermedi (Hata kodu: {hata}).", "arama")
 
-    return render_template('anasayfa.html', isim=session["kullanici_isim"], kitaplar=kitaplar, aranan=aranan)
+    return render_template('anasayfa.html', isim=session["kullanici_isim"], kitaplar=kitaplar, aranan=aranan, kaynak=kaynak)
+
+@app.route("/kitap-ekle", methods=["POST"])
+@giris_gerekli
+def kitap_ekle():
+    api_id = (request.form.get("api_id") or "").strip()
+    baslik = (request.form.get("baslik") or "").strip()
+    yazarlar = (request.form.get("yazar") or "Bilinmeyen Yazar").strip()
+    sayfa_str = (request.form.get("sayfa") or "").strip()
+    yayin_yili_str = (request.form.get("yayin_yili") or "").strip()
+    kategoriler_str = (request.form.get("kategoriler") or "").strip()
+    kapak = (request.form.get("kapak") or "").strip()
+    aciklama = (request.form.get("aciklama") or "").strip()
+    durum = (request.form.get("durum") or "").strip()
+    aranan = (request.form.get("aranan") or "").strip()
+    if not baslik or durum not in ("okundu", "sonra_okunacak"):
+      flash("Geçersiz kitap ekleme isteği!", "arama")
+      return redirect(url_for("anasayfa", q=aranan))
+
+    sayfa = int(sayfa_str) if sayfa_str.isdigit() else None
+    yayin_yili = int(yayin_yili_str) if yayin_yili_str.isdigit() else None
+    ilk_yazar = yazarlar.split(",")[0].strip() or "Bilinmeyen Yazar"
+
+    db.vt_baglantisi_acma()
+    try:
+        yazar_id = db.yazar_kaydet(ilk_yazar)
+        kitap_id = db.kitap_kaydet(api_id, baslik, yazar_id, aciklama, kapak, yayin_yili, sayfa)
+
+        if kategoriler_str:
+            for kat in kategoriler_str.split(","):
+                kat = kat.strip()
+                if kat:
+                    kategori_id = db.kategori_kaydet(kat)
+                    db.kitaba_kategori_bagla(kitap_id, kategori_id)
+
+        db.rafa_kitap_ekle(session["kullanici_id"], kitap_id, durum)
+    finally:
+        db.vt_baglantisi_kapama()
+    if durum == "okundu":
+        flash(f'"{baslik}" Kütüphanem rafına eklendi.', "arama_basari")
+    else:
+        flash(f'"{baslik}" Sonra Okuyacaklarım listesine eklendi.', "arama_basari")
+
+    return redirect(url_for("anasayfa", q=aranan))
 
 @app.route('/kutuphanem')
 @giris_gerekli
@@ -142,6 +328,8 @@ def profil():
 @giris_gerekli
 def sonra_okuyacaklarim():
     return render_template('sonra-okuyacaklarim.html')
+
+
 
 
 

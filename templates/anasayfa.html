@@ -62,9 +62,9 @@
             Arşivde yeni eserler arayın, okuduğunuz kitapları <strong>Kütüphanem</strong> bölümüne ekleyin veya okumak istediğiniz eserleri <strong>Sonra Okuyacaklarım</strong> listenizde planlayın.
           </p>
 
-          <!-- Oval (Pill) Kitap Arama Kutusu (Yazdıkça Sonuç Çıkarır) -->
+          <!-- Oval (Pill) Kitap Arama Kutusu (Google Books API) -->
           <div class="hero-search-wrap reveal" id="hero-search-wrap" style="--d: 3;">
-            <form action="{{ url_for('anasayfa') }}" method="GET" role="search" id="hero-search-form">
+            <form action="{{ url_for('anasayfa') }}#arama-sonuclari" method="GET" role="search" id="hero-search-form">
               <div class="pill-search-bar">
                 <span class="pill-search-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -91,15 +91,6 @@
                 </button>
               </div>
             </form>
-
-            <!-- Yalnızca kullanıcı arama kutusuna yazdığında açılan sonuç listesi -->
-            <div class="search-dropdown" id="search-dropdown" aria-live="polite" hidden>
-              <div class="search-dropdown-head">
-                <span id="search-status-text">Arama sonuçları</span>
-                <span class="nums" id="search-count-text">0 sonuç</span>
-              </div>
-              <div class="search-dropdown-list" id="search-dropdown-list"></div>
-            </div>
           </div>
 
           <div class="hero-actions reveal" style="--d: 4;">
@@ -110,34 +101,99 @@
       </div>
     </section>
     {% set arama_messages = get_flashed_messages(category_filter=['arama']) %}
-    {% if arama_messages %}
-      <section class="wrap" style="padding-top: 24px;">
-        <div class="auth-flash-error" role="alert">
-          {% for message in arama_messages %}
-            <p>{{ message }}</p>
-          {% endfor %}
+    {% set arama_basari_messages = get_flashed_messages(category_filter=['arama_basari']) %}
+    {% if arama_messages or arama_basari_messages %}
+      <section class="wrap" id="arama-bildirim" style="padding-top: 24px;">
+        {% if arama_messages %}
+          <div class="auth-flash-error" role="alert">
+            {% for message in arama_messages %}
+              <p>{{ message }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+        {% if arama_basari_messages %}
+          <div class="auth-flash-success" role="status">
+            {% for message in arama_basari_messages %}
+              <p>{{ message }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </section>
+    {% endif %}
+
+    {% if aranan %}
+      <section class="library-section" id="arama-sonuclari" aria-labelledby="search-results-heading">
+        <div class="wrap">
+          <div class="shelf-header reveal" style="--d: 1;">
+            <div class="shelf-header-copy">
+              <h2 id="search-results-heading" class="section-title">"{{ aranan }}" için arama sonuçları</h2>
+              <p class="lead muted">
+                Beğendiğiniz eserleri doğrudan <strong>Kütüphanem</strong> veya <strong>Sonra Okuyacaklarım</strong> rafınıza kaydedebilirsiniz.
+              </p>
+            </div>
+            <div class="library-count-card" aria-live="polite">
+              <div class="library-count-badge">
+                <strong class="nums">{{ kitaplar|length }}</strong>
+                <span>Sonuç</span>
+              </div>
+              <div class="library-count-info">
+                <span class="library-count-title">Bulunan Eser</span>
+                <p class="small muted">{{ kaynak or 'Açık kitap' }} kataloğundan getirildi</p>
+              </div>
+            </div>
+          </div>
+
+          {% if kitaplar %}
+            <div class="shelf-grid">
+              {% for kitap in kitaplar %}
+                <article class="book-specimen reveal" style="--d: {{ (loop.index0 % 4) + 1 }};">
+                  <div>
+                    <figure class="book-specimen-cover book-specimen-cover--search">
+                      {% if kitap.kapak %}
+                        <img src="{{ kitap.kapak }}" alt="{{ kitap.baslik }} kapak görseli" loading="lazy">
+                      {% else %}
+                        <span class="book-cover-placeholder">Kapak Görseli Yok</span>
+                      {% endif %}
+                    </figure>
+                    <div class="book-specimen-body">
+                      <span class="book-specimen-genre">
+                        {{ kitap.kategoriler or 'Genel Katalog' }}{% if kitap.yayin_yili %} · {{ kitap.yayin_yili }}{% endif %}
+                      </span>
+                      <h3 class="card-title">{{ kitap.baslik }}</h3>
+                      <p class="book-specimen-author">
+                        {{ kitap.yazarlar }}{% if kitap.sayfa %} · {{ kitap.sayfa }} Sayfa{% endif %}
+                      </p>
+                      <p class="book-specimen-note book-specimen-note--clamp">{{ kitap.aciklama }}</p>
+                    </div>
+                  </div>
+
+                  <form action="/kitap-ekle" method="POST" class="book-specimen-actions">
+                    <input type="hidden" name="api_id" value="{{ kitap.api_id }}">
+                    <input type="hidden" name="baslik" value="{{ kitap.baslik }}">
+                    <input type="hidden" name="yazar" value="{{ kitap.yazarlar }}">
+                    <input type="hidden" name="sayfa" value="{{ kitap.sayfa or '' }}">
+                    <input type="hidden" name="yayin_yili" value="{{ kitap.yayin_yili or '' }}">
+                    <input type="hidden" name="kategoriler" value="{{ kitap.kategoriler }}">
+                    <input type="hidden" name="kapak" value="{{ kitap.kapak }}">
+                    <input type="hidden" name="aciklama" value="{{ kitap.aciklama }}">
+                    <input type="hidden" name="aranan" value="{{ aranan }}">
+
+                    <button type="submit" name="durum" value="okundu" class="book-action-btn">
+                      Kütüphaneme Ekle
+                    </button>
+                    <button type="submit" name="durum" value="sonra_okunacak" class="book-action-btn">
+                      Sonra Okuyacağım
+                    </button>
+                  </form>
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="lead muted">Aradığınız kriterde kitap bulunamadı. Farklı bir kitap adı veya yazar deneyebilirsiniz.</p>
+          {% endif %}
         </div>
       </section>
     {% endif %}
-    {% if aranan %}
-<section class="wrap" style="padding: 40px 0;">
-  <h3>"{{ aranan }}" için sonuçlar</h3>
-  <div class="kitap-listesi">
-    {% for kitap in kitaplar %}
-      <div class="kitap-karti">
-        {% if kitap.kapak %}
-          <img src="{{ kitap.kapak }}" alt="{{ kitap.baslik }}">
-        {% endif %}
-        <h4>{{ kitap.baslik }}</h4>
-        <p>{{ kitap.yazarlar }}</p>
-        <small>Sayfa: {{ kitap.sayfa }}</small>
-      </div>
-    {% else %}
-      <p>Aradığınız kriterde kitap bulunamadı.</p>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
   </main>
 
   <!-- ========================================================================
@@ -206,5 +262,15 @@
   </footer>
 
   <script src="{{ url_for('static', filename='script.js') }}"></script>
+  {% if aranan %}
+    <script>
+      window.addEventListener("DOMContentLoaded", function () {
+        const target = document.getElementById("arama-bildirim") || document.getElementById("arama-sonuclari");
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+    </script>
+  {% endif %}
 </body>
 </html>
