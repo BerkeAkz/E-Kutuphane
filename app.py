@@ -1,6 +1,7 @@
 from flask import Flask, request, render_template, redirect, url_for, flash, session
 from db_class import MySqlVeriTabani
 from werkzeug.security import generate_password_hash, check_password_hash
+import html
 import os
 import re
 import time
@@ -47,14 +48,14 @@ def _google_books_ara(aranan):
         return None, 429
 
     url = "https://www.googleapis.com/books/v1/volumes"
-    params = {"q": aranan, "maxResults": 12}
+    params = {"q": aranan, "maxResults": 12, "printType": "books"}
     if api_key:
         params["key"] = api_key
 
-    cevap = requests.get(url, params=params, timeout=5)
+    cevap = requests.get(url, params=params, timeout=(4, 8))
     if cevap.status_code == 429:
         if not api_key:
-            GOOGLE_BOOKS_BEKLEME_BITIS = time.time() + 300  # 5 dk Open Library'ye yönlendir
+            GOOGLE_BOOKS_BEKLEME_BITIS = time.time() + 300  # 5 dk yedek kaynaklara yönlendir
         return None, 429
     if cevap.status_code != 200:
         return None, cevap.status_code
@@ -81,6 +82,56 @@ def _google_books_ara(aranan):
     return kitaplar, 200
 
 
+def _apple_books_ara(aranan):
+    url = "https://itunes.apple.com/search"
+    params = {
+        "term": aranan,
+        "media": "ebook",
+        "entity": "ebook",
+        "limit": 20
+    }
+    cevap = requests.get(url, params=params, timeout=(4, 8))
+    if cevap.status_code != 200:
+        return None, cevap.status_code
+
+    kelimeler = [k for k in aranan.lower().split() if len(k) >= 2]
+    veri = cevap.json()
+    kitaplar = []
+    for item in veri.get("results", []):
+        baslik = (item.get("trackName") or "").strip()
+        yazar = (item.get("artistName") or "Bilinmeyen Yazar").strip()
+        eslesme_metni = f"{baslik} {yazar}".lower()
+        if kelimeler and not any(k in eslesme_metni for k in kelimeler):
+            continue
+
+        track_id = item.get("trackId")
+        api_id = f"ab:{track_id}"[:100] if track_id else ""
+
+        yayin_tarihi = item.get("releaseDate") or ""
+        yayin_yili = int(yayin_tarihi[:4]) if len(yayin_tarihi) >= 4 and yayin_tarihi[:4].isdigit() else None
+
+        kapak = (item.get("artworkUrl100") or "").replace("100x100bb", "300x300bb")
+        kategoriler = ", ".join(g.strip() for g in (item.get("genres") or [])[:3] if isinstance(g, str) and g.strip())
+
+        ham_aciklama = item.get("description") or ""
+        temiz_aciklama = re.sub(r"<[^>]+>", " ", html.unescape(ham_aciklama))
+        temiz_aciklama = re.sub(r"\s+", " ", temiz_aciklama).strip()
+
+        kitaplar.append({
+            "api_id": api_id,
+            "baslik": baslik or "İsimsiz Kitap",
+            "yazarlar": yazar,
+            "sayfa": None,
+            "yayin_yili": yayin_yili,
+            "kategoriler": kategoriler,
+            "kapak": kapak,
+            "aciklama": temiz_aciklama or "Açıklama bulunmuyor."
+        })
+        if len(kitaplar) >= 12:
+            break
+    return kitaplar, 200
+
+
 def _open_library_ara(aranan):
     url = "https://openlibrary.org/search.json"
     params = {
@@ -89,7 +140,7 @@ def _open_library_ara(aranan):
         "fields": "key,title,author_name,first_publish_year,number_of_pages_median,cover_i,subject,first_sentence"
     }
     headers = {"User-Agent": "E-Kutuphane/1.0 (berkeakz67@gmail.com)"}
-    cevap = requests.get(url, params=params, headers=headers, timeout=8)
+    cevap = requests.get(url, params=params, headers=headers, timeout=(5, 15))
     if cevap.status_code != 200:
         return None, cevap.status_code
 
@@ -146,24 +197,32 @@ def kitap_ara(aranan):
         return kayit["kitaplar"], kayit["kaynak"], None
 
     son_hata = None
+    bos_basarili_kaynak = None
+    kaynaklar = [
+        ("Google Books", _google_books_ara),
+        ("Open Library", _open_library_ara),
+        ("Apple Books", _apple_books_ara),
+    ]
 
-    try:
-        kitaplar, durum = _google_books_ara(aranan)
-        if kitaplar is not None:
-            ARAMA_ONBELLEK[anahtar] = {"kitaplar": kitaplar, "kaynak": "Google Books", "zaman": simdi}
-            return kitaplar, "Google Books", None
-        son_hata = durum
-    except requests.RequestException:
-        son_hata = "baglanti"
+    for kaynak_adi, ara_fn in kaynaklar:
+        try:
+            kitaplar, durum = ara_fn(aranan)
+            if kitaplar is not None:
+                if kitaplar:
+                    ARAMA_ONBELLEK[anahtar] = {"kitaplar": kitaplar, "kaynak": kaynak_adi, "zaman": simdi}
+                    return kitaplar, kaynak_adi, None
+                if bos_basarili_kaynak is None:
+                    bos_basarili_kaynak = kaynak_adi
+                continue
+            son_hata = durum
+            print(f"[Kitap Arama] {kaynak_adi} HTTP hata kodu: {durum}")
+        except requests.RequestException as exc:
+            son_hata = "baglanti"
+            print(f"[Kitap Arama] {kaynak_adi} bağlantı hatası: {exc}")
 
-    try:
-        kitaplar, durum = _open_library_ara(aranan)
-        if kitaplar is not None:
-            ARAMA_ONBELLEK[anahtar] = {"kitaplar": kitaplar, "kaynak": "Open Library", "zaman": simdi}
-            return kitaplar, "Open Library", None
-        son_hata = durum
-    except requests.RequestException:
-        son_hata = "baglanti"
+    if bos_basarili_kaynak is not None:
+        ARAMA_ONBELLEK[anahtar] = {"kitaplar": [], "kaynak": bos_basarili_kaynak, "zaman": simdi}
+        return [], bos_basarili_kaynak, None
 
     return [], None, son_hata
 
@@ -285,9 +344,13 @@ def kitap_ekle():
     aciklama = (request.form.get("aciklama") or "").strip()
     durum = (request.form.get("durum") or "").strip()
     aranan = (request.form.get("aranan") or "").strip()
+    kaynak = (request.form.get("kaynak") or "anasayfa").strip()
+    hedef = "sonra_okuyacaklarim" if kaynak == "sonra_okuyacaklarim" else "anasayfa"
     if not baslik or durum not in ("okundu", "sonra_okunacak"):
-      flash("Geçersiz kitap ekleme isteği!", "arama")
-      return redirect(url_for("anasayfa", q=aranan))
+        flash("Geçersiz kitap ekleme isteği!", "arama")
+        if hedef == "sonra_okuyacaklarim":
+            return redirect(url_for("sonra_okuyacaklarim"))
+        return redirect(url_for("anasayfa", q=aranan))
 
     sayfa = int(sayfa_str) if sayfa_str.isdigit() else None
     yayin_yili = int(yayin_yili_str) if yayin_yili_str.isdigit() else None
@@ -313,6 +376,8 @@ def kitap_ekle():
     else:
         flash(f'"{baslik}" Sonra Okuyacaklarım listesine eklendi.', "arama_basari")
 
+    if hedef == "sonra_okuyacaklarim":
+        return redirect(url_for("sonra_okuyacaklarim"))
     return redirect(url_for("anasayfa", q=aranan))
 
 
@@ -373,7 +438,54 @@ def profil():
 @app.route('/sonra-okuyacaklarim')
 @giris_gerekli
 def sonra_okuyacaklarim():
-    return render_template('sonra-okuyacaklarim.html')
+    db.vt_baglantisi_acma()
+    try:
+        kitaplar = db.kullanici_kitaplarini_getir(session["kullanici_id"], "sonra_okunacak")
+    finally:
+        db.vt_baglantisi_kapama()
+
+    for kitap in kitaplar:
+        kitap["eklenme_tarihi_str"] = _turkce_ay_yil(kitap.get("eklenme_tarihi"))
+
+    aranan = request.args.get("q", "").strip()
+    arama_sonuclari = []
+    kaynak = None
+
+    if aranan:
+        arama_sonuclari, kaynak, hata = kitap_ara(aranan)
+        if hata == "baglanti":
+            flash("Kitap arama servisine şu an ulaşılamıyor. Lütfen tekrar deneyin.", "arama")
+        elif hata is not None:
+            flash(f"Kitap arama servisi geçici olarak yanıt vermedi (Hata kodu: {hata}).", "arama")
+
+    return render_template(
+        'sonra-okuyacaklarim.html',
+        kitaplar=kitaplar,
+        aranan=aranan,
+        arama_sonuclari=arama_sonuclari,
+        kaynak=kaynak
+    )
+
+@app.route('/kitap-okundu', methods=['POST'])
+@giris_gerekli
+def kitap_okundu():
+    kitap_id_str = (request.form.get("kitap_id") or "").strip()
+    if not kitap_id_str.isdigit():
+        flash("Geçersiz işlem!", "raf_hata")
+        return redirect(url_for("sonra_okuyacaklarim"))
+
+    db.vt_baglantisi_acma()
+    try:
+        guncellenen = db.kitap_durum_guncelle(session["kullanici_id"], int(kitap_id_str), "okundu")
+    finally:
+        db.vt_baglantisi_kapama()
+
+    if guncellenen > 0:
+        flash("Kitap Kütüphanem rafına taşındı!", "raf_basari")
+    else:
+        flash("Kitap listenizde bulunamadı.", "raf_hata")
+
+    return redirect(url_for("sonra_okuyacaklarim"))
 
 
 

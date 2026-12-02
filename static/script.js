@@ -245,17 +245,12 @@
     }
 
     if (watchlistCountEl) {
-      if (watchlistGrid) {
-        // Sonra Okuyacaklarım sayfasında henüz "Okudum" olarak işaretlenmemiş kartların sayısı
-        const remainingBtns = watchlistGrid.querySelectorAll(
-          '[data-shelf-action="mark-read"]:not(.is-active)'
-        );
-        watchlistCountEl.textContent = String(remainingBtns.length);
-      } else {
-        const watchBtns = document.querySelectorAll(
+      const allWatchBtns = document.querySelectorAll('[data-shelf-action="watchlist"]');
+      if (allWatchBtns.length > 0) {
+        const activeWatchBtns = document.querySelectorAll(
           '[data-shelf-action="watchlist"].is-active'
         );
-        watchlistCountEl.textContent = String(watchBtns.length);
+        watchlistCountEl.textContent = String(activeWatchBtns.length);
       }
     }
   }
@@ -306,126 +301,6 @@
   }
 
   document.querySelectorAll("[data-shelf-action]").forEach(bindShelfButton);
-
-  // Sonra Okuyacaklarım sayfasındaysak, daha önce "Okudum" olarak işaretlenmiş olanları geri yükle
-  if (watchlistGrid) {
-    const savedTitles = getSavedReadBooks().map(function (b) {
-      return b.title;
-    });
-    watchlistGrid.querySelectorAll(".book-specimen").forEach(function (card) {
-      const title = card.getAttribute("data-book-title");
-      if (savedTitles.includes(title)) {
-        const btn = card.querySelector('[data-shelf-action="mark-read"]');
-        const dateEl = card.querySelector(".book-read-date");
-        if (btn) {
-          btn.classList.add("is-active");
-          btn.textContent = "Kütüphaneme Eklendi";
-        }
-        if (dateEl) {
-          if (!dateEl.getAttribute("data-orig-date")) {
-            dateEl.setAttribute("data-orig-date", dateEl.textContent);
-          }
-          dateEl.textContent = "Okundu · Kütüphanemde";
-        }
-      }
-    });
-    recalcShelfCounts();
-  }
-
-  function findWatchlistCardByTitle(title) {
-    if (!watchlistGrid) return null;
-    const cards = watchlistGrid.querySelectorAll("[data-book-title]");
-    for (let i = 0; i < cards.length; i++) {
-      if (cards[i].getAttribute("data-book-title") === title) {
-        return cards[i];
-      }
-    }
-    return null;
-  }
-
-  function isBookInWatchlistGrid(title) {
-    return Boolean(findWatchlistCardByTitle(title));
-  }
-
-  function addBookToWatchlistGrid(book) {
-    if (!watchlistGrid) return false;
-
-    const existingCard = findWatchlistCardByTitle(book.title);
-    if (existingCard) {
-      existingCard.remove();
-      recalcShelfCounts();
-      return false;
-    }
-
-    const article = document.createElement("article");
-    article.className = "book-specimen reveal";
-    article.setAttribute("data-book-title", book.title);
-
-    const topWrap = document.createElement("div");
-
-    const figure = document.createElement("figure");
-    figure.className = "book-specimen-cover";
-
-    const img = document.createElement("img");
-    img.src =
-      book.image ||
-      "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=700&q=80";
-    img.alt = book.title + " eseri için ciltli kitap görünümü";
-    img.loading = "lazy";
-    figure.appendChild(img);
-
-    const body = document.createElement("div");
-    body.className = "book-specimen-body";
-
-    const genre = document.createElement("span");
-    genre.className = "book-specimen-genre";
-    genre.textContent = book.topic + " · " + book.year;
-
-    const titleEl = document.createElement("h3");
-    titleEl.className = "card-title";
-    titleEl.textContent = book.title;
-
-    const authorEl = document.createElement("p");
-    authorEl.className = "book-specimen-author";
-    authorEl.textContent = book.author + " · " + (book.pages || "320 Sayfa");
-
-    const noteEl = document.createElement("p");
-    noteEl.className = "book-specimen-note";
-    noteEl.textContent =
-      book.note || "Okuyacaklarım listenize arama çubuğu üzerinden eklenen eser.";
-
-    body.appendChild(genre);
-    body.appendChild(titleEl);
-    body.appendChild(authorEl);
-    body.appendChild(noteEl);
-
-    topWrap.appendChild(figure);
-    topWrap.appendChild(body);
-
-    const foot = document.createElement("div");
-    foot.className = "book-specimen-foot";
-
-    const dateSpan = document.createElement("span");
-    dateSpan.className = "book-read-date nums";
-    dateSpan.textContent = "Sırada · Yeni Eklendi";
-
-    const actionBtn = document.createElement("button");
-    actionBtn.type = "button";
-    actionBtn.className = "book-action-btn";
-    actionBtn.setAttribute("data-shelf-action", "mark-read");
-    actionBtn.textContent = "Okudum";
-    bindShelfButton(actionBtn);
-
-    foot.appendChild(dateSpan);
-    foot.appendChild(actionBtn);
-
-    article.appendChild(topWrap);
-    article.appendChild(foot);
-
-    watchlistGrid.insertBefore(article, watchlistGrid.firstChild);
-    recalcShelfCounts();
-    return true;
-  }
 
   function closeSearchDropdown() {
     if (!searchDropdown) return;
@@ -500,30 +375,13 @@
       const actionBtn = document.createElement("button");
       actionBtn.type = "button";
       actionBtn.className = "search-result-btn";
-
-      if (watchlistGrid) {
-        const alreadyInList = isBookInWatchlistGrid(book.title);
-        if (alreadyInList) actionBtn.classList.add("is-saved");
-        actionBtn.textContent = alreadyInList
-          ? "Listede Ekli"
-          : "Okuyacaklarıma Ekle";
-
-        actionBtn.addEventListener("click", function () {
-          const addedNow = addBookToWatchlistGrid(book);
-          actionBtn.classList.toggle("is-saved", addedNow);
-          actionBtn.textContent = addedNow
-            ? "Listede Ekli"
-            : "Okuyacaklarıma Ekle";
-        });
-      } else {
-        actionBtn.textContent = "Listeme Ekle";
-        actionBtn.addEventListener("click", function () {
-          actionBtn.classList.toggle("is-saved");
-          const saved = actionBtn.classList.contains("is-saved");
-          actionBtn.textContent = saved ? "Listeye Eklendi" : "Listeme Ekle";
-          updateWatchlistCount(saved ? 1 : -1);
-        });
-      }
+      actionBtn.textContent = "Listeme Ekle";
+      actionBtn.addEventListener("click", function () {
+        actionBtn.classList.toggle("is-saved");
+        const saved = actionBtn.classList.contains("is-saved");
+        actionBtn.textContent = saved ? "Listeye Eklendi" : "Listeme Ekle";
+        updateWatchlistCount(saved ? 1 : -1);
+      });
 
       row.appendChild(meta);
       row.appendChild(actionBtn);

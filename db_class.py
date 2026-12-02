@@ -138,6 +138,14 @@ class MySqlVeriTabani:
         self.__cursor.execute(sql,values)
         self.__connection.commit()
         return self.__cursor.rowcount
+
+    def kitap_durum_guncelle(self, kullanici_id, kitap_id, yeni_durum):
+        okuma_tarihi = date.today() if yeni_durum == "okundu" else None
+        sql = "UPDATE kullanici_kitap SET durum=%s, okuma_tarihi=%s WHERE kullanici_id=%s AND kitap_id=%s"
+        values = (yeni_durum, okuma_tarihi, kullanici_id, kitap_id)
+        self.__cursor.execute(sql, values)
+        self.__connection.commit()
+        return self.__cursor.rowcount
     
          
 

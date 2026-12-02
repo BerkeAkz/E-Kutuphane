@@ -54,8 +54,8 @@
           </p>
 
           <!-- Ortalanmış Oval (Pill) Kitap Arama Kutusu -->
-          <div class="hero-search-wrap watchlist-search-wrap reveal" id="hero-search-wrap" data-search-target="watchlist" style="--d: 3;">
-            <form action="/ara" method="GET" role="search" id="hero-search-form">
+          <div class="hero-search-wrap watchlist-search-wrap reveal" id="hero-search-wrap" style="--d: 3;">
+            <form action="{{ url_for('sonra_okuyacaklarim') }}#arama-sonuclari" method="GET" role="search" id="hero-search-form">
               <div class="pill-search-bar">
                 <span class="pill-search-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -72,6 +72,7 @@
                   class="pill-search-input"
                   placeholder="Okuyacaklarım listesine eklemek için kitap, yazar veya konu ara..."
                   autocomplete="off"
+                  value="{{ aranan or '' }}"
                 >
 
                 <button type="submit" class="pill-search-trigger" aria-label="Kitap Ara">
@@ -81,19 +82,102 @@
                 </button>
               </div>
             </form>
-
-            <!-- Arama kutusuna yazdıkça açılan ve doğrudan Okuyacaklarım listesine kitap ekleyen panel -->
-            <div class="search-dropdown watchlist-search-dropdown" id="search-dropdown" aria-live="polite" hidden>
-              <div class="search-dropdown-head">
-                <span id="search-status-text">Arama sonuçları</span>
-                <span class="nums" id="search-count-text">0 sonuç</span>
-              </div>
-              <div class="search-dropdown-list" id="search-dropdown-list"></div>
-            </div>
           </div>
         </div>
       </div>
     </section>
+
+    {% set hata_messages = get_flashed_messages(category_filter=['arama', 'raf_hata']) %}
+    {% set basari_messages = get_flashed_messages(category_filter=['arama_basari', 'raf_basari']) %}
+    {% if hata_messages or basari_messages %}
+      <section class="wrap" style="padding-top: 24px;">
+        {% if hata_messages %}
+          <div class="auth-flash-error" role="alert">
+            {% for message in hata_messages %}
+              <p>{{ message }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+        {% if basari_messages %}
+          <div class="auth-flash-success" role="status">
+            {% for message in basari_messages %}
+              <p>{{ message }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </section>
+    {% endif %}
+
+    {% if aranan %}
+      <section class="library-section" id="arama-sonuclari" aria-labelledby="watchlist-search-results-heading">
+        <div class="wrap">
+          <div class="shelf-header reveal" style="--d: 1;">
+            <div class="shelf-header-copy">
+              <h2 id="watchlist-search-results-heading" class="section-title">"{{ aranan }}" için arama sonuçları</h2>
+              <p class="lead muted">
+                Seçtiğiniz eserleri tek tıkla <strong>Sonra Okuyacaklarım</strong> listenize ekleyebilirsiniz.
+              </p>
+            </div>
+            <div class="library-count-card" aria-live="polite">
+              <div class="library-count-badge">
+                <strong class="nums">{{ arama_sonuclari|length }}</strong>
+                <span>Sonuç</span>
+              </div>
+              <div class="library-count-info">
+                <span class="library-count-title">Bulunan Eser</span>
+                <p class="small muted">{{ kaynak or 'Açık kitap' }} kataloğundan getirildi</p>
+              </div>
+            </div>
+          </div>
+
+          {% if arama_sonuclari %}
+            <div class="shelf-grid">
+              {% for kitap in arama_sonuclari %}
+                <article class="book-specimen reveal" style="--d: {{ (loop.index0 % 4) + 1 }};">
+                  <div>
+                    <figure class="book-specimen-cover book-specimen-cover--search">
+                      {% if kitap.kapak %}
+                        <img src="{{ kitap.kapak }}" alt="{{ kitap.baslik }} kapak görseli" loading="lazy">
+                      {% else %}
+                        <span class="book-cover-placeholder">Kapak Görseli Yok</span>
+                      {% endif %}
+                    </figure>
+                    <div class="book-specimen-body">
+                      <span class="book-specimen-genre">
+                        {{ kitap.kategoriler or 'Genel Katalog' }}{% if kitap.yayin_yili %} · {{ kitap.yayin_yili }}{% endif %}
+                      </span>
+                      <h3 class="card-title">{{ kitap.baslik }}</h3>
+                      <p class="book-specimen-author">
+                        {{ kitap.yazarlar }}{% if kitap.sayfa %} · {{ kitap.sayfa }} Sayfa{% endif %}
+                      </p>
+                      <p class="book-specimen-note book-specimen-note--clamp">{{ kitap.aciklama }}</p>
+                    </div>
+                  </div>
+
+                  <form action="{{ url_for('kitap_ekle') }}" method="POST" class="book-specimen-actions">
+                    <input type="hidden" name="api_id" value="{{ kitap.api_id }}">
+                    <input type="hidden" name="baslik" value="{{ kitap.baslik }}">
+                    <input type="hidden" name="yazar" value="{{ kitap.yazarlar }}">
+                    <input type="hidden" name="sayfa" value="{{ kitap.sayfa or '' }}">
+                    <input type="hidden" name="yayin_yili" value="{{ kitap.yayin_yili or '' }}">
+                    <input type="hidden" name="kategoriler" value="{{ kitap.kategoriler }}">
+                    <input type="hidden" name="kapak" value="{{ kitap.kapak }}">
+                    <input type="hidden" name="aciklama" value="{{ kitap.aciklama }}">
+                    <input type="hidden" name="aranan" value="{{ aranan }}">
+                    <input type="hidden" name="kaynak" value="sonra_okuyacaklarim">
+                    <button type="submit" name="durum" value="sonra_okunacak" class="book-action-btn is-active">
+                      Okuyacaklarıma Ekle
+                    </button>
+                  </form>
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="lead muted">Aradığınız kriterde kitap bulunamadı. Farklı bir kitap adı veya yazar deneyebilirsiniz.</p>
+          {% endif %}
+        </div>
+      </section>
+    {% endif %}
 
     <!-- ======================================================================
          3. OKUYACAKLARIM LİSTESİ VE SIRADAKİ ESERLER
@@ -110,7 +194,7 @@
 
           <div class="library-count-card" aria-live="polite">
             <div class="library-count-badge">
-              <strong class="nums" id="watchlist-count">6</strong>
+              <strong class="nums" id="watchlist-count">{{ kitaplar|length }}</strong>
               <span>Kitap</span>
             </div>
             <div class="library-count-info">
@@ -121,145 +205,63 @@
         </div>
 
         <!-- Yan Yana Sıralanan Okuyacaklarım Kitap Kartları -->
-        <div class="shelf-grid" id="watchlist-grid">
-          <!-- Kitap 1 -->
-          <article class="book-specimen reveal" data-book-title="Tutunamayanlar" style="--d: 1;">
-            <div>
-              <figure class="book-specimen-cover">
-                <img
-                  src="https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=700&q=80"
-                  alt="Tutunamayanlar eseri için okuma masasında duran ciltli kitap"
-                  loading="lazy"
-                >
-              </figure>
-              <div class="book-specimen-body">
-                <span class="book-specimen-genre">Modern Türk Edebiyatı · 1972</span>
-                <h3 class="card-title">Tutunamayanlar</h3>
-                <p class="book-specimen-author">Oğuz Atay · 724 Sayfa</p>
-                <p class="book-specimen-note">Selim Işık ve Turgut Özben üzerinden bireyin toplumla hesaplaşmasını anlatan başyapıt.</p>
-              </div>
-            </div>
-            <div class="book-specimen-foot">
-              <span class="book-read-date nums">Sırada · Öncelikli</span>
-              <button type="button" class="book-action-btn" data-shelf-action="mark-read">Okudum</button>
-            </div>
-          </article>
-
-          <!-- Kitap 2 -->
-          <article class="book-specimen reveal" data-book-title="Huzur" style="--d: 2;">
-            <div>
-              <figure class="book-specimen-cover">
-                <img
-                  src="https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=700&q=80"
-                  alt="Huzur eseri için klasik ciltli roman görünümü"
-                  loading="lazy"
-                >
-              </figure>
-              <div class="book-specimen-body">
-                <span class="book-specimen-genre">Türk Edebiyatı · 1949</span>
-                <h3 class="card-title">Huzur</h3>
-                <p class="book-specimen-author">Ahmet Hamdi Tanpınar · 454 Sayfa</p>
-                <p class="book-specimen-note">Mümtaz ve Nuran'ın İstanbul boğazı, musiki ve tarih ekseninde gelişen derin hikayesi.</p>
-              </div>
-            </div>
-            <div class="book-specimen-foot">
-              <span class="book-read-date nums">Sırada · Bu Ay</span>
-              <button type="button" class="book-action-btn" data-shelf-action="mark-read">Okudum</button>
-            </div>
-          </article>
-
-          <!-- Kitap 3 -->
-          <article class="book-specimen reveal" data-book-title="Suç ve Ceza" style="--d: 3;">
-            <div>
-              <figure class="book-specimen-cover">
-                <img
-                  src="https://images.unsplash.com/photo-1495446815901-a7297e633e8d?auto=format&fit=crop&w=700&q=80"
-                  alt="Suç ve Ceza eseri için açık duran roman sayfaları"
-                  loading="lazy"
-                >
-              </figure>
-              <div class="book-specimen-body">
-                <span class="book-specimen-genre">Dünya Klasikleri · 1866</span>
-                <h3 class="card-title">Suç ve Ceza</h3>
-                <p class="book-specimen-author">Fyodor Dostoyevski · 687 Sayfa</p>
-                <p class="book-specimen-note">Raskolnikov'un vicdan, adalet ve ahlaki sınırlar arasındaki psikolojik çatışması.</p>
-              </div>
-            </div>
-            <div class="book-specimen-foot">
-              <span class="book-read-date nums">Sırada · Planlandı</span>
-              <button type="button" class="book-action-btn" data-shelf-action="mark-read">Okudum</button>
-            </div>
-          </article>
-
-          <!-- Kitap 4 -->
-          <article class="book-specimen reveal" data-book-title="Sefiller" style="--d: 4;">
-            <div>
-              <figure class="book-specimen-cover">
-                <img
-                  src="https://images.unsplash.com/photo-1476275466078-4007374efbbe?auto=format&fit=crop&w=700&q=80"
-                  alt="Sefiller eseri için kütüphane masasında duran klasik cilt"
-                  loading="lazy"
-                >
-              </figure>
-              <div class="book-specimen-body">
-                <span class="book-specimen-genre">Dünya Klasikleri · 1862</span>
-                <h3 class="card-title">Sefiller</h3>
-                <p class="book-specimen-author">Victor Hugo · 1463 Sayfa</p>
-                <p class="book-specimen-note">Jean Valjean'ın kefaret yolculuğu üzerinden 19. yüzyıl Fransa'sında merhamet ve adalet.</p>
-              </div>
-            </div>
-            <div class="book-specimen-foot">
-              <span class="book-read-date nums">Sırada · Planlandı</span>
-              <button type="button" class="book-action-btn" data-shelf-action="mark-read">Okudum</button>
-            </div>
-          </article>
-
-          <!-- Kitap 5 -->
-          <article class="book-specimen reveal" data-book-title="Yaban" style="--d: 1;">
-            <div>
-              <figure class="book-specimen-cover">
-                <img
-                  src="https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&w=700&q=80"
-                  alt="Yaban eseri için not defteri ve açık kitap görünümü"
-                  loading="lazy"
-                >
-              </figure>
-              <div class="book-specimen-body">
-                <span class="book-specimen-genre">Cumhuriyet Dönemi · 1932</span>
-                <h3 class="card-title">Yaban</h3>
-                <p class="book-specimen-author">Yakup Kadri Karaosmanoğlu · 215 Sayfa</p>
-                <p class="book-specimen-note">Kurtuluş Savaşı yıllarında bir Anadolu köyünde aydın ile halk arasındaki karşılaşma.</p>
-              </div>
-            </div>
-            <div class="book-specimen-foot">
-              <span class="book-read-date nums">Sırada · Planlandı</span>
-              <button type="button" class="book-action-btn" data-shelf-action="mark-read">Okudum</button>
-            </div>
-          </article>
-
-          <!-- Kitap 6 -->
-          <article class="book-specimen reveal" data-book-title="Aylak Adam" style="--d: 2;">
-            <div>
-              <figure class="book-specimen-cover">
-                <img
-                  src="https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=700&q=80"
-                  alt="Aylak Adam eseri için kütüphane rafında dizili ciltler"
-                  loading="lazy"
-                >
-              </figure>
-              <div class="book-specimen-body">
-                <span class="book-specimen-genre">Modern Klasik · 1959</span>
-                <h3 class="card-title">Aylak Adam</h3>
-                <p class="book-specimen-author">Yusuf Atılgan · 192 Sayfa</p>
-                <p class="book-specimen-note">Kent yaşamında gerçek sevgiyi ve anlamı arayan C.'nin dört mevsimlik içsel yolculuğu.</p>
-              </div>
-            </div>
-            <div class="book-specimen-foot">
-              <span class="book-read-date nums">Sırada · Planlandı</span>
-              <button type="button" class="book-action-btn" data-shelf-action="mark-read">Okudum</button>
-            </div>
-          </article>
-        </div>
+        {% if kitaplar %}
+          <div class="shelf-grid" id="watchlist-grid">
+            {% for kitap in kitaplar %}
+              <article class="book-specimen reveal" style="--d: {{ (loop.index0 % 4) + 1 }};">
+                <div>
+                  <figure class="book-specimen-cover book-specimen-cover--search">
+                    {% if kitap.kitap_kapak %}
+                      <img
+                        src="{{ kitap.kitap_kapak }}"
+                        alt="{{ kitap.kitap_adi }} kapak görseli"
+                        loading="lazy"
+                      >
+                    {% else %}
+                      <span class="book-cover-placeholder">Kapak Görseli Yok</span>
+                    {% endif %}
+                  </figure>
+                  <div class="book-specimen-body">
+                    <span class="book-specimen-genre">
+                      {{ kitap.kategoriler or 'Genel Katalog' }}{% if kitap.kitap_yayin_yili %} · {{ kitap.kitap_yayin_yili }}{% endif %}
+                    </span>
+                    <h3 class="card-title">{{ kitap.kitap_adi }}</h3>
+                    <p class="book-specimen-author">
+                      {{ kitap.yazar_tam_adi }}{% if kitap.kitap_sayfa %} · {{ kitap.kitap_sayfa }} Sayfa{% endif %}
+                    </p>
+                    <p class="book-specimen-note book-specimen-note--clamp">
+                      {{ kitap.kitap_aciklama or 'Açıklama bulunmuyor.' }}
+                    </p>
+                  </div>
+                </div>
+                <div class="book-specimen-foot">
+                  <span class="book-read-date nums">
+                    Sırada{% if kitap.eklenme_tarihi_str %} · {{ kitap.eklenme_tarihi_str }}{% endif %}
+                  </span>
+                  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <form action="{{ url_for('kitap_okundu') }}" method="POST">
+                      <input type="hidden" name="kitap_id" value="{{ kitap.kitap_id }}">
+                      <button type="submit" class="book-action-btn is-active">Okudum</button>
+                    </form>
+                    <form action="{{ url_for('kitap_sil') }}" method="POST">
+                      <input type="hidden" name="kitap_id" value="{{ kitap.kitap_id }}">
+                      <input type="hidden" name="kaynak" value="sonra_okuyacaklarim">
+                      <button type="submit" class="book-action-btn">Çıkar</button>
+                    </form>
+                  </div>
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="reveal" style="--d: 2; padding: 2.5rem; background-color: var(--surface); border: 1px solid var(--border); text-align: center;">
+            <h3 class="card-title" style="margin-bottom: 0.75rem;">Okuyacaklarım listeniz henüz boş</h3>
+            <p class="lead muted" style="max-width: 52ch; margin: 0 auto 1.5rem;">
+              Yukarıdaki arama çubuğunu kullanarak sıradaki okumalarınızı arayabilir ve tek tıkla listenize ekleyebilirsiniz.
+            </p>
+            <a href="#book-search-input" class="btn">Kitap Ara</a>
+          </div>
+        {% endif %}
       </div>
     </section>
   </main>
