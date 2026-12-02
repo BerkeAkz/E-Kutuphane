@@ -12,6 +12,7 @@ app=Flask(__name__)
 app.secret_key="ekutuphane_gizli_anahtar"
 db = MySqlVeriTabani("ekutuphane")
 
+#429 hatasını yapay zeka yaptı
 ARAMA_ONBELLEK = {}
 ARAMA_ONBELLEK_SURE = 600  # 10 dakika
 GOOGLE_BOOKS_BEKLEME_BITIS = 0.0
@@ -314,10 +315,55 @@ def kitap_ekle():
 
     return redirect(url_for("anasayfa", q=aranan))
 
+
+
+
+TR_AYLAR = [
+    "", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
+]
+
+def _turkce_ay_yil(tarih):
+    if not tarih:
+        return ""
+    return f"{TR_AYLAR[tarih.month]} {tarih.year}"
+
+
+
 @app.route('/kutuphanem')
 @giris_gerekli
 def kutuphanem():
-    return render_template('kutuphanem.html')
+    db.vt_baglantisi_acma()
+    try:
+        kitaplar=db.kullanici_kitaplarini_getir(session["kullanici_id"],"okundu")
+    finally:
+        db.vt_baglantisi_kapama()
+
+    for kitap in kitaplar:
+        kitap["okuma_tarihi_str"] = _turkce_ay_yil(kitap.get("okuma_tarihi"))
+
+    return render_template('kutuphanem.html', kitaplar=kitaplar)
+    
+        
+@app.route('/kitap-sil', methods=['POST'])
+@giris_gerekli
+def kitap_sil():
+    kitap_id_str = (request.form.get("kitap_id") or "").strip()
+    kaynak = (request.form.get("kaynak") or "kutuphanem").strip()
+    hedef = "sonra_okuyacaklarim" if kaynak == "sonra_okuyacaklarim" else "kutuphanem"
+    if not kitap_id_str.isdigit():
+        flash("Geçersiz kitap silme isteği!", "raf_hata")
+        return redirect(url_for(hedef))
+    db.vt_baglantisi_acma()
+    try:
+        silinen = db.raftan_kitap_sil(session["kullanici_id"], int(kitap_id_str))
+    finally:
+        db.vt_baglantisi_kapama()
+    if silinen > 0:
+        flash("Kitap rafınızdan çıkarıldı.", "raf_basari")
+    else:
+        flash("Kitap rafınızda bulunamadı.", "raf_hata")
+    return redirect(url_for(hedef))
 
 @app.route('/profil')
 @giris_gerekli

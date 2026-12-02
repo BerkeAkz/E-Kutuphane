@@ -44,6 +44,27 @@
          ====================================================================== -->
     <section class="library-section" aria-labelledby="library-heading">
       <div class="wrap">
+        {% set raf_hata_messages = get_flashed_messages(category_filter=['raf_hata']) %}
+        {% set raf_basari_messages = get_flashed_messages(category_filter=['raf_basari']) %}
+        {% if raf_hata_messages or raf_basari_messages %}
+          <div style="margin-bottom: 24px;">
+            {% if raf_hata_messages %}
+              <div class="auth-flash-error" role="alert">
+                {% for message in raf_hata_messages %}
+                  <p>{{ message }}</p>
+                {% endfor %}
+              </div>
+            {% endif %}
+            {% if raf_basari_messages %}
+              <div class="auth-flash-success" role="status">
+                {% for message in raf_basari_messages %}
+                  <p>{{ message }}</p>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </div>
+        {% endif %}
+
         <!-- Bilgilendirici Başlık ve Canlı Arşiv Özeti -->
         <div class="shelf-header reveal" style="--d: 1;">
           <div class="shelf-header-copy">
@@ -55,7 +76,7 @@
 
           <div class="library-count-card" aria-live="polite">
             <div class="library-count-badge">
-              <strong class="nums" id="library-count">8</strong>
+              <strong class="nums" id="library-count">{{ kitaplar|length }}</strong>
               <span>Kitap</span>
             </div>
             <div class="library-count-info">
@@ -66,191 +87,57 @@
         </div>
 
         <!-- Yan Yana Sıralanan Okunan Kitap Kartları (Masaüstü: 4, Tablet: 2, Mobil: 1) -->
-        <div class="shelf-grid" id="library-grid">
-          <!-- Kitap 1 -->
-          <article class="book-specimen reveal" style="--d: 1;">
-            <div>
-              <figure class="book-specimen-cover">
-                <img
-                  src="https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=700&q=80"
-                  alt="Kürk Mantolu Madonna eseri için klasik ciltli kitap görünümü"
-                  loading="lazy"
-                >
-              </figure>
-              <div class="book-specimen-body">
-                <span class="book-specimen-genre">Türk Edebiyatı · 1943</span>
-                <h2 class="card-title">Kürk Mantolu Madonna</h2>
-                <p class="book-specimen-author">Sabahattin Ali · 160 Sayfa</p>
-                <p class="book-specimen-note">Raif Efendi'nin Berlin yılları ve iç dünyasına dair unutulmaz bir portre.</p>
-              </div>
-            </div>
-            <div class="book-specimen-foot">
-              <span class="book-read-date nums">Okundu · Ocak 2026</span>
-              <button type="button" class="book-action-btn is-active" data-shelf-action="library">Kütüphanemde</button>
-            </div>
-          </article>
-
-          <!-- Kitap 2 -->
-          <article class="book-specimen reveal" style="--d: 2;">
-            <div>
-              <figure class="book-specimen-cover">
-                <img
-                  src="https://images.unsplash.com/photo-1495446815901-a7297e633e8d?auto=format&fit=crop&w=700&q=80"
-                  alt="İnce Memed eseri için açık ciltli kitap sayfaları"
-                  loading="lazy"
-                >
-              </figure>
-              <div class="book-specimen-body">
-                <span class="book-specimen-genre">Toplumcu Roman · 1955</span>
-                <h2 class="card-title">İnce Memed</h2>
-                <p class="book-specimen-author">Yaşar Kemal · 436 Sayfa</p>
-                <p class="book-specimen-note">Çukurova doğası ve insan direncini destansı bir dille anlatan başyapıt.</p>
-              </div>
-            </div>
-            <div class="book-specimen-foot">
-              <span class="book-read-date nums">Okundu · Şubat 2026</span>
-              <button type="button" class="book-action-btn is-active" data-shelf-action="library">Kütüphanemde</button>
-            </div>
-          </article>
-
-          <!-- Kitap 3 -->
-          <article class="book-specimen reveal" style="--d: 3;">
-            <div>
-              <figure class="book-specimen-cover">
-                <img
-                  src="https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=700&q=80"
-                  alt="Saatleri Ayarlama Enstitüsü eseri için kitap seçkisi görünümü"
-                  loading="lazy"
-                >
-              </figure>
-              <div class="book-specimen-body">
-                <span class="book-specimen-genre">Modern Klasik · 1961</span>
-                <h2 class="card-title">Saatleri Ayarlama Enstitüsü</h2>
-                <p class="book-specimen-author">Ahmet Hamdi Tanpınar · 382 Sayfa</p>
-                <p class="book-specimen-note">Doğu ile Batı arasında zaman, modernleşme ve ironi üzerine derin bir roman.</p>
-              </div>
-            </div>
-            <div class="book-specimen-foot">
-              <span class="book-read-date nums">Okundu · Mart 2026</span>
-              <button type="button" class="book-action-btn is-active" data-shelf-action="library">Kütüphanemde</button>
-            </div>
-          </article>
-
-          <!-- Kitap 4 -->
-          <article class="book-specimen reveal" style="--d: 4;">
-            <div>
-              <figure class="book-specimen-cover">
-                <img
-                  src="https://images.unsplash.com/photo-1476275466078-4007374efbbe?auto=format&fit=crop&w=700&q=80"
-                  alt="Çalıkuşu eseri için kütüphane masasında duran ciltli kitap"
-                  loading="lazy"
-                >
-              </figure>
-              <div class="book-specimen-body">
-                <span class="book-specimen-genre">Cumhuriyet Klasikleri · 1922</span>
-                <h2 class="card-title">Çalıkuşu</h2>
-                <p class="book-specimen-author">Reşat Nuri Güntekin · 408 Sayfa</p>
-                <p class="book-specimen-note">Feride'nin Anadolu kasabalarındaki öğretmenlik yılları ve hatıra defteri.</p>
-              </div>
-            </div>
-            <div class="book-specimen-foot">
-              <span class="book-read-date nums">Okundu · Nisan 2026</span>
-              <button type="button" class="book-action-btn is-active" data-shelf-action="library">Kütüphanemde</button>
-            </div>
-          </article>
-
-          <!-- Kitap 5 -->
-          <article class="book-specimen reveal" style="--d: 1;">
-            <div>
-              <figure class="book-specimen-cover">
-                <img
-                  src="https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&w=700&q=80"
-                  alt="Nutuk eseri için çalışma masasında açık duran arşiv cildi"
-                  loading="lazy"
-                >
-              </figure>
-              <div class="book-specimen-body">
-                <span class="book-specimen-genre">Tarih ve Cumhuriyet Arşivi · 1927</span>
-                <h2 class="card-title">Nutuk</h2>
-                <p class="book-specimen-author">Mustafa Kemal Atatürk · 658 Sayfa</p>
-                <p class="book-specimen-note">Milli Mücadele ve Cumhuriyet'in kuruluş sürecinin birinci elden tarihsel belgesi.</p>
-              </div>
-            </div>
-            <div class="book-specimen-foot">
-              <span class="book-read-date nums">Okundu · Mayıs 2026</span>
-              <button type="button" class="book-action-btn is-active" data-shelf-action="library">Kütüphanemde</button>
-            </div>
-          </article>
-
-          <!-- Kitap 6 -->
-          <article class="book-specimen reveal" style="--d: 2;">
-            <div>
-              <figure class="book-specimen-cover">
-                <img
-                  src="https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=700&q=80"
-                  alt="İçimizdeki Şeytan eseri için rafta dizili ciltli kitaplar"
-                  loading="lazy"
-                >
-              </figure>
-              <div class="book-specimen-body">
-                <span class="book-specimen-genre">Türk Edebiyatı · 1940</span>
-                <h2 class="card-title">İçimizdeki Şeytan</h2>
-                <p class="book-specimen-author">Sabahattin Ali · 264 Sayfa</p>
-                <p class="book-specimen-note">Ömer ve Macide üzerinden bireyin sorumluluktan kaçışını sorgulayan roman.</p>
-              </div>
-            </div>
-            <div class="book-specimen-foot">
-              <span class="book-read-date nums">Okundu · Haziran 2026</span>
-              <button type="button" class="book-action-btn is-active" data-shelf-action="library">Kütüphanemde</button>
-            </div>
-          </article>
-
-          <!-- Kitap 7 -->
-          <article class="book-specimen reveal" style="--d: 3;">
-            <div>
-              <figure class="book-specimen-cover">
-                <img
-                  src="https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=700&q=80"
-                  alt="Devlet eseri için klasik kütüphane rafı görünümü"
-                  loading="lazy"
-                >
-              </figure>
-              <div class="book-specimen-body">
-                <span class="book-specimen-genre">Felsefe ve Siyaset · MÖ 375</span>
-                <h2 class="card-title">Devlet</h2>
-                <p class="book-specimen-author">Platon · 344 Sayfa</p>
-                <p class="book-specimen-note">Adalet, erdem, eğitim ve ideal toplum düzeni üzerine felsefi diyaloglar.</p>
-              </div>
-            </div>
-            <div class="book-specimen-foot">
-              <span class="book-read-date nums">Okundu · Ağustos 2026</span>
-              <button type="button" class="book-action-btn is-active" data-shelf-action="library">Kütüphanemde</button>
-            </div>
-          </article>
-
-          <!-- Kitap 8 -->
-          <article class="book-specimen reveal" style="--d: 4;">
-            <div>
-              <figure class="book-specimen-cover">
-                <img
-                  src="https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=700&q=80"
-                  alt="Geometri eseri için çalışma defteri ve kitap görünümü"
-                  loading="lazy"
-                >
-              </figure>
-              <div class="book-specimen-body">
-                <span class="book-specimen-genre">Bilim ve Eğitim · 1937</span>
-                <h2 class="card-title">Geometri</h2>
-                <p class="book-specimen-author">Mustafa Kemal Atatürk · 90 Sayfa</p>
-                <p class="book-specimen-note">Türkçe matematik terimlerinin temelini atan tarihsel kılavuz eser.</p>
-              </div>
-            </div>
-            <div class="book-specimen-foot">
-              <span class="book-read-date nums">Okundu · Ekim 2026</span>
-              <button type="button" class="book-action-btn is-active" data-shelf-action="library">Kütüphanemde</button>
-            </div>
-          </article>
-        </div>
+        {% if kitaplar %}
+          <div class="shelf-grid" id="library-grid">
+            {% for kitap in kitaplar %}
+              <article class="book-specimen reveal" style="--d: {{ (loop.index0 % 4) + 1 }};">
+                <div>
+                  <figure class="book-specimen-cover book-specimen-cover--search">
+                    {% if kitap.kitap_kapak %}
+                      <img
+                        src="{{ kitap.kitap_kapak }}"
+                        alt="{{ kitap.kitap_adi }} kapak görseli"
+                        loading="lazy"
+                      >
+                    {% else %}
+                      <span class="book-cover-placeholder">Kapak Görseli Yok</span>
+                    {% endif %}
+                  </figure>
+                  <div class="book-specimen-body">
+                    <span class="book-specimen-genre">
+                      {{ kitap.kategoriler or 'Genel Katalog' }}{% if kitap.kitap_yayin_yili %} · {{ kitap.kitap_yayin_yili }}{% endif %}
+                    </span>
+                    <h2 class="card-title">{{ kitap.kitap_adi }}</h2>
+                    <p class="book-specimen-author">
+                      {{ kitap.yazar_tam_adi }}{% if kitap.kitap_sayfa %} · {{ kitap.kitap_sayfa }} Sayfa{% endif %}
+                    </p>
+                    <p class="book-specimen-note book-specimen-note--clamp">
+                      {{ kitap.kitap_aciklama or 'Açıklama bulunmuyor.' }}
+                    </p>
+                  </div>
+                </div>
+                <div class="book-specimen-foot">
+                  <span class="book-read-date nums">
+                    Okundu{% if kitap.okuma_tarihi_str %} · {{ kitap.okuma_tarihi_str }}{% endif %}
+                  </span>
+                  <form action="{{ url_for('kitap_sil') }}" method="POST">
+                    <input type="hidden" name="kitap_id" value="{{ kitap.kitap_id }}">
+                    <input type="hidden" name="kaynak" value="kutuphanem">
+                    <button type="submit" class="book-action-btn">Raftan Çıkar</button>
+                  </form>
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="reveal" style="--d: 2; padding: 2.5rem; background-color: var(--surface); border: 1px solid var(--border); text-align: center;">
+            <h2 class="card-title" style="margin-bottom: 0.75rem;">Kütüphanenizde henüz kitap bulunmuyor</h2>
+            <p class="lead muted" style="max-width: 52ch; margin: 0 auto 1.5rem;">
+              Okuyup bitirdiğiniz kitapları arşivinize eklemek için Anasayfa'daki arama çubuğunu kullanabilirsiniz.
+            </p>
+            <a href="{{ url_for('anasayfa') }}#book-search-input" class="btn">Kitap Ara ve Ekle</a>
+          </div>
+        {% endif %}
       </div>
     </section>
   </main>

@@ -238,8 +238,11 @@
   }
 
   function recalcShelfCounts() {
-    const libBtns = document.querySelectorAll('[data-shelf-action="library"].is-active');
-    if (libraryCountEl) libraryCountEl.textContent = String(libBtns.length);
+    const allLibBtns = document.querySelectorAll('[data-shelf-action="library"]');
+    if (libraryCountEl && allLibBtns.length > 0) {
+      const activeLibBtns = document.querySelectorAll('[data-shelf-action="library"].is-active');
+      libraryCountEl.textContent = String(activeLibBtns.length);
+    }
 
     if (watchlistCountEl) {
       if (watchlistGrid) {
@@ -303,89 +306,6 @@
   }
 
   document.querySelectorAll("[data-shelf-action]").forEach(bindShelfButton);
-
-  // Kütüphanem sayfasındaysak, Sonra Okuyacaklarım'dan "Okudum" denilerek eklenen kitapları rafa yansıt
-  if (libraryGrid) {
-    const savedReadBooks = getSavedReadBooks();
-    savedReadBooks.forEach(function (book) {
-      const existingTitles = Array.from(
-        libraryGrid.querySelectorAll(".card-title")
-      ).map(function (el) {
-        return el.textContent.trim();
-      });
-      if (existingTitles.includes(book.title)) return;
-
-      const article = document.createElement("article");
-      article.className = "book-specimen reveal";
-
-      const topWrap = document.createElement("div");
-
-      const figure = document.createElement("figure");
-      figure.className = "book-specimen-cover";
-
-      const img = document.createElement("img");
-      img.src =
-        book.image ||
-        "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=700&q=80";
-      img.alt = book.title + " eseri için ciltli kitap görünümü";
-      img.loading = "lazy";
-      figure.appendChild(img);
-
-      const body = document.createElement("div");
-      body.className = "book-specimen-body";
-
-      const genre = document.createElement("span");
-      genre.className = "book-specimen-genre";
-      genre.textContent = book.year ? book.topic + " · " + book.year : book.topic;
-
-      const titleEl = document.createElement("h2");
-      titleEl.className = "card-title";
-      titleEl.textContent = book.title;
-
-      const authorEl = document.createElement("p");
-      authorEl.className = "book-specimen-author";
-      authorEl.textContent =
-        book.pages && !book.author.includes("Sayfa")
-          ? book.author + " · " + book.pages
-          : book.author;
-
-      const noteEl = document.createElement("p");
-      noteEl.className = "book-specimen-note";
-      noteEl.textContent =
-        book.note || "Okuyacaklarım listenizden tamamlanarak kütüphanenize eklendi.";
-
-      body.appendChild(genre);
-      body.appendChild(titleEl);
-      body.appendChild(authorEl);
-      body.appendChild(noteEl);
-
-      topWrap.appendChild(figure);
-      topWrap.appendChild(body);
-
-      const foot = document.createElement("div");
-      foot.className = "book-specimen-foot";
-
-      const dateSpan = document.createElement("span");
-      dateSpan.className = "book-read-date nums";
-      dateSpan.textContent = "Okundu · Yeni Tamamlandı";
-
-      const actionBtn = document.createElement("button");
-      actionBtn.type = "button";
-      actionBtn.className = "book-action-btn is-active";
-      actionBtn.setAttribute("data-shelf-action", "library");
-      actionBtn.textContent = "Kütüphanemde";
-      bindShelfButton(actionBtn);
-
-      foot.appendChild(dateSpan);
-      foot.appendChild(actionBtn);
-
-      article.appendChild(topWrap);
-      article.appendChild(foot);
-
-      libraryGrid.insertBefore(article, libraryGrid.firstChild);
-    });
-    recalcShelfCounts();
-  }
 
   // Sonra Okuyacaklarım sayfasındaysak, daha önce "Okudum" olarak işaretlenmiş olanları geri yükle
   if (watchlistGrid) {
